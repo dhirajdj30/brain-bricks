@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>BrainBack · Model Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & tokens ─────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink:       #0e0e0e;
+  --ink2:      #3a3a3a;
+  --ink3:      #767676;
+  --paper:     #f5f3ee;
+  --paper2:    #edeae3;
+  --paper3:    #e4e0d7;
+  --accent:    #d4501a;
+  --accent2:   #f07040;
+  --green:     #1a6645;
+  --green-bg:  #e6f2ec;
+  --yellow:    #c98a00;
+  --yellow-bg: #fdf4dc;
+  --red:       #c0291e;
+  --red-bg:    #fce8e6;
+  --border:    rgba(14,14,14,0.12);
+  --radius:    10px;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --display: 'Syne', sans-serif;
+}
+html { font-size: 15px; }
+body {
+  font-family: var(--sans);
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* ── Layout ─────────────────────────────────────────────── */
+.shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  grid-template-rows: 56px 1fr;
+  min-height: 100vh;
+}
+
+/* ── Topbar ─────────────────────────────────────────────── */
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+  gap: 16px;
+  position: sticky; top: 0; z-index: 50;
+}
+.logo {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  display: flex; align-items: center; gap: 8px;
+}
+.logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; }
+.topbar-sub {
+  font-size: 0.75rem;
+  color: var(--ink3);
+  font-family: var(--mono);
+  margin-left: auto;
+}
+
+/* ── Sidebar ─────────────────────────────────────────────── */
+.sidebar {
+  border-right: 1px solid var(--border);
+  padding: 24px 0;
+  background: var(--paper);
+  position: sticky; top: 56px;
+  height: calc(100vh - 56px);
+  overflow-y: auto;
+}
+.sidebar-section {
+  padding: 0 20px 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.sidebar-section:last-child { border-bottom: none; margin-bottom: 0; }
+.sidebar-label {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink3);
+  margin-bottom: 12px;
+}
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.15s;
+  font-size: 0.85rem;
+  color: var(--ink2);
+}
+.step-row.active { background: var(--accent); color: #fff; }
+.step-row.done { color: var(--green); }
+.step-row:hover:not(.active) { background: var(--paper2); }
+.step-num {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  flex-shrink: 0;
+}
+.step-row.done .step-num { background: var(--green); border-color: var(--green); color: #fff; }
+.step-row.active .step-num { background: rgba(255,255,255,0.2); border-color: #fff; }
+
+/* ── Main content ────────────────────────────────────────── */
+.main {
+  padding: 32px 40px;
+  overflow-y: auto;
+  max-width: 900px;
+}
+.panel-title {
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 6px;
+}
+.panel-sub {
+  color: var(--ink3);
+  font-size: 0.85rem;
+  margin-bottom: 28px;
+}
+
+/* ── Upload zone ─────────────────────────────────────────── */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 56px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  background: var(--paper2);
+  position: relative;
+}
+.upload-zone.dragover { border-color: var(--accent); background: #fdf0eb; }
+.upload-zone input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+.upload-icon { font-size: 2.5rem; margin-bottom: 12px; }
+.upload-zone h3 { font-family: var(--display); font-weight: 600; margin-bottom: 6px; }
+.upload-zone p { font-size: 0.82rem; color: var(--ink3); }
+
+/* ── Cards ───────────────────────────────────────────────── */
+.card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin-bottom: 16px;
+}
+.card-title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 14px;
+  color: var(--ink);
+}
+
+/* ── Model picker ────────────────────────────────────────── */
+.model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.model-card {
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  position: relative;
+  background: var(--paper2);
+}
+.model-card:hover { border-color: var(--accent2); background: #fef6f2; }
+.model-card.selected { border-color: var(--accent); background: #fef0ea; }
+.model-card .badge {
+  position: absolute; top: 10px; right: 10px;
+  font-size: 0.65rem; font-family: var(--mono);
+  background: var(--accent); color: #fff;
+  padding: 2px 7px; border-radius: 20px;
+}
+.model-name { font-family: var(--display); font-weight: 600; font-size: 0.88rem; margin-bottom: 2px; }
+.model-meta { font-size: 0.75rem; color: var(--ink3); font-family: var(--mono); }
+.model-vram { margin-top: 6px; font-size: 0.75rem; color: var(--ink2); }
+
+/* ── Config sliders ──────────────────────────────────────── */
+.config-row {
+  display: flex; align-items: center;
+  gap: 16px; margin-bottom: 14px;
+}
+.config-label { font-size: 0.82rem; color: var(--ink2); width: 120px; flex-shrink: 0; }
+.config-val {
+  font-family: var(--mono); font-size: 0.82rem;
+  background: var(--paper2);
+  padding: 3px 10px; border-radius: 5px;
+  min-width: 40px; text-align: center;
+}
+input[type=range] {
+  flex: 1; accent-color: var(--accent);
+  height: 4px; cursor: pointer;
+}
+
+/* ── Data preview table ──────────────────────────────────── */
+.preview-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.preview-table th {
+  text-align: left; padding: 7px 12px;
+  font-family: var(--mono); font-size: 0.7rem;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--ink3); border-bottom: 1px solid var(--border);
+}
+.preview-table td {
+  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  color: var(--ink2); max-width: 300px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.preview-table tr:last-child td { border-bottom: none; }
+
+/* ── Split badges ────────────────────────────────────────── */
+.split-row { display: flex; gap: 10px; margin-bottom: 16px; }
+.split-badge {
+  flex: 1; padding: 10px 14px; border-radius: 8px;
+  text-align: center;
+}
+.split-badge .num { font-family: var(--display); font-size: 1.4rem; font-weight: 700; }
+.split-badge .lbl { font-size: 0.72rem; color: var(--ink3); font-family: var(--mono); text-transform: uppercase; }
+.split-badge.train { background: var(--green-bg); }
+.split-badge.train .num { color: var(--green); }
+.split-badge.val { background: var(--yellow-bg); }
+.split-badge.val .num { color: var(--yellow); }
+.split-badge.test { background: var(--red-bg); }
+.split-badge.test .num { color: var(--red); }
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 22px;
+  border-radius: 7px;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: #b8441a; }
+.btn-primary:disabled { background: var(--paper3); color: var(--ink3); cursor: not-allowed; }
+.btn-ghost {
+  background: transparent; color: var(--ink2);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--paper2); }
+.btn-full { width: 100%; justify-content: center; padding: 13px; font-size: 0.95rem; }
+
+/* ── Training dashboard ──────────────────────────────────── */
+.loss-chart-wrap {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  position: relative;
+  height: 180px;
+}
+.loss-chart-wrap canvas { width: 100% !important; height: 100% !important; }
+
+.metrics-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 16px; }
+.metric-box {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.metric-box .m-val {
+  font-family: var(--display);
+  font-size: 1.4rem; font-weight: 700;
+  color: var(--ink);
+}
+.metric-box .m-lbl {
+  font-size: 0.7rem; color: var(--ink3);
+  font-family: var(--mono); text-transform: uppercase;
+  letter-spacing: 0.06em; margin-top: 2px;
+}
+
+/* ── Log console ─────────────────────────────────────────── */
+.log-console {
+  background: #0e0e0e;
+  border-radius: 8px;
+  padding: 14px 18px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: #a0f0a0;
+  height: 160px;
+  overflow-y: auto;
+  line-height: 1.7;
+}
+.log-console .log-ts { color: #556655; margin-right: 8px; }
+.log-console .log-err { color: #ff7070; }
+.log-console .log-metric { color: #88ccff; }
+
+/* ── Progress bar ────────────────────────────────────────── */
+.progress-wrap {
+  background: var(--paper2);
+  border-radius: 20px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.progress-fill {
+  height: 100%; border-radius: 20px;
+  background: var(--accent);
+  transition: width 0.5s ease;
+}
+
+/* ── Eval result ─────────────────────────────────────────── */
+.eval-card {
+  background: linear-gradient(135deg, #e6f2ec 0%, #f5f9f5 100%);
+  border: 1.5px solid #9dd3b4;
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+.eval-big {
+  font-family: var(--display);
+  font-size: 3rem; font-weight: 800;
+  color: var(--green);
+  line-height: 1;
+}
+.eval-msg { color: var(--ink2); margin-top: 8px; font-size: 0.9rem; }
+
+/* ── Chat panel ──────────────────────────────────────────── */
+.chat-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.chat-pane {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  height: 500px;
+  background: #fff;
+}
+.chat-pane-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-family: var(--mono);
+  display: flex; align-items: center; gap: 8px;
+}
+.chat-pane-header .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+}
+.dot-gray { background: #bbb; }
+.dot-green { background: #2ecc71; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+.chat-messages {
+  flex: 1; overflow-y: auto;
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.chat-msg {
+  max-width: 88%;
+  padding: 9px 13px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+.chat-msg.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 3px; }
+.chat-msg.bot  { background: var(--paper); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 3px; }
+.chat-msg.typing { color: var(--ink3); font-style: italic; }
+
+.chat-input-row {
+  display: flex; gap: 8px;
+  padding: 12px 12px;
+  border-top: 1px solid var(--border);
+}
+.chat-input-row input {
+  flex: 1; padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-family: var(--sans); font-size: 0.85rem;
+  background: var(--paper);
+  outline: none;
+}
+.chat-input-row input:focus { border-color: var(--accent); }
+.chat-input-row button {
+  padding: 9px 16px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: 7px;
+  cursor: pointer; font-size: 0.85rem;
+  font-family: var(--sans);
+  transition: background 0.15s;
+}
+.chat-input-row button:hover { background: #b8441a; }
+.chat-input-row button:disabled { background: var(--paper3); color: var(--ink3); cursor: not-allowed; }
+
+/* ── Toasts ──────────────────────────────────────────────── */
+.toast-tray {
+  position: fixed; bottom: 24px; right: 24px;
+  display: flex; flex-direction: column; gap: 8px;
+  z-index: 100;
+}
+.toast {
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-family: var(--mono);
+  animation: slideUp 0.2s ease;
+  max-width: 300px;
+}
+.toast.success { background: var(--green); }
+.toast.error   { background: var(--red); }
+@keyframes slideUp { from { transform: translateY(12px); opacity:0; } to { transform:none; opacity:1; } }
+
+/* ── Misc helpers ────────────────────────────────────────── */
+.flex-row { display: flex; align-items: center; gap: 12px; }
+.gap-top { margin-top: 20px; }
+.faded { color: var(--ink3); font-size: 0.82rem; }
+</style>
+</head>
+<body>
+<div class="shell" id="app">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      BrainBack
+      <span style="font-weight:400;color:var(--ink3);font-size:0.85rem">Model Studio</span>
+    </div>
+    <span class="topbar-sub" id="status-tag">No model loaded</span>
+  </header>
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Workflow</div>
+      <div class="step-row active" id="nav-1" onclick="goTo(1)">
+        <div class="step-num">1</div> Upload data
+      </div>
+      <div class="step-row" id="nav-2" onclick="goTo(2)">
+        <div class="step-num">2</div> Choose model
+      </div>
+      <div class="step-row" id="nav-3" onclick="goTo(3)">
+        <div class="step-num">3</div> Configure
+      </div>
+      <div class="step-row" id="nav-4" onclick="goTo(4)">
+        <div class="step-num">4</div> Train & watch
+      </div>
+      <div class="step-row" id="nav-5" onclick="goTo(5)">
+        <div class="step-num">5</div> Test your model
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Session</div>
+      <div style="font-size:0.78rem; color:var(--ink3); line-height:1.7;" id="session-info">
+        No data uploaded yet.
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main" id="main-content">
+    <!-- Panels injected by JS -->
+  </main>
+</div>
+
+<!-- Toast tray -->
+<div class="toast-tray" id="toast-tray"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── Config ────────────────────────────────────────────────
+const API = 'http://gpuvm-kubenode12.p31.eng.sjc01.qualys.com:8000';
+// const API = 'https://4184-34-125-167-30.ngrok-free.app';
+
+// ── State ─────────────────────────────────────────────────
+const S = {
+  step: 1,
+  maxStep: 1,
+  rows: [],
+  splitInfo: null,
+  preview: [],
+  models: {},
+  selectedModel: null,
+  epochs: 3,
+  jobId: null,
+  jobStatus: null,
+  metrics: [],          // [{step, loss, val_loss}]
+  logs: [],
+  evalResult: null,
+  accuracy: null,
+  chart: null,
+  chatHistory: { base: [], ft: [] },
+};
+
+// ── Navigation ────────────────────────────────────────────
+function goTo(n) {
+  if (n > S.maxStep) return;
+  S.step = n;
+  renderNav();
+  renderPanel();
+}
+
+function advance() {
+  S.maxStep = Math.max(S.maxStep, S.step + 1);
+  S.step = S.step + 1;
+  renderNav();
+  renderPanel();
+}
+
+function renderNav() {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById('nav-' + i);
+    el.className = 'step-row';
+    if (i < S.step && S.maxStep > i) el.classList.add('done');
+    if (i === S.step) el.classList.add('active');
+    const numEl = el.querySelector('.step-num');
+    if (i < S.step && S.maxStep > i) {
+      numEl.innerHTML = '✓';
+    } else {
+      numEl.textContent = i;
+    }
+  }
+}
+
+// ── Panel rendering ───────────────────────────────────────
+function renderPanel() {
+  const main = document.getElementById('main-content');
+  const panels = {
+    1: renderUpload,
+    2: renderModelPicker,
+    3: renderConfigure,
+    4: renderTraining,
+    5: renderChat,
+  };
+  main.innerHTML = panels[S.step]();
+  afterRender(S.step);
+}
+
+// ── Panel 1: Upload ───────────────────────────────────────
+function renderUpload() {
+  return `
+  <div class="panel-title">Upload your Q&amp;A data</div>
+  <p class="panel-sub">Drag in a CSV file with <code>question</code> and <code>answer</code> columns. That's all you need.</p>
+
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" accept=".csv" id="file-input" onchange="handleFile(this.files[0])"/>
+    <div class="upload-icon">📂</div>
+    <h3>Drop your CSV here</h3>
+    <p>or click to browse · Must have "question" and "answer" columns</p>
+  </div>
+
+  ${S.rows.length ? `
+  <div class="card gap-top">
+    <div class="card-title">Data overview</div>
+    <div class="split-row">
+      <div class="split-badge train"><div class="num">${S.splitInfo.train}</div><div class="lbl">Training</div></div>
+      <div class="split-badge val"><div class="num">${S.splitInfo.val}</div><div class="lbl">Validation</div></div>
+      <div class="split-badge test"><div class="num">${S.splitInfo.test}</div><div class="lbl">Test (held out)</div></div>
+    </div>
+    <table class="preview-table">
+      <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+      <tbody>
+        ${S.preview.map(r => `<tr><td>${esc(r.question)}</td><td>${esc(r.answer)}</td></tr>`).join('')}
+      </tbody>
+    </table>
+    <p class="faded" style="margin-top:10px">Showing first ${S.preview.length} of ${S.rows.length} rows</p>
+  </div>
+  <div class="flex-row" style="margin-top:16px">
+    <button class="btn btn-primary" onclick="advance()">Choose model →</button>
+  </div>
+  ` : ''}
+  `;
+}
+
+// ── Panel 2: Model picker ─────────────────────────────────
+function renderModelPicker() {
+  const models = S.models;
+  return `
+  <div class="panel-title">Pick a base model</div>
+  <p class="panel-sub">All models run on a single GPU or free Google Colab. We handle the rest.</p>
+  <div class="model-grid">
+    ${Object.entries(models).map(([key, m]) => `
+    <div class="model-card ${S.selectedModel === key ? 'selected' : ''}" onclick="selectModel('${key}')">
+      ${key === 'phi3-mini' || key === 'mistral-7b' ? '<div class="badge">Top pick</div>' : ''}
+      <div class="model-name">${esc(m.label.split('(')[0].trim())}</div>
+      <div class="model-meta">${m.params} params</div>
+      <div class="model-vram">⚡ ~${m.vram_gb} GB GPU memory needed</div>
+    </div>
+    `).join('')}
+  </div>
+  ${S.selectedModel ? `
+  <div class="flex-row" style="margin-top:20px">
+    <button class="btn btn-primary" onclick="advance()">Configure training →</button>
+  </div>
+  ` : '<p class="faded" style="margin-top:16px">← Select a model to continue</p>'}
+  `;
+}
+
+// ── Panel 3: Configure ────────────────────────────────────
+function renderConfigure() {
+  return `
+  <div class="panel-title">Configure training</div>
+  <p class="panel-sub">Sensible defaults are already set. Adjust if you like, then hit Start.</p>
+
+  <div class="card">
+    <div class="card-title">Training settings</div>
+    <div class="config-row">
+      <span class="config-label">Training rounds</span>
+      <input type="range" min="1" max="10" value="${S.epochs}" oninput="S.epochs=+this.value; document.getElementById('ep-val').textContent=this.value"/>
+      <span class="config-val" id="ep-val">${S.epochs}</span>
+    </div>
+    <p class="faded">3 rounds is a good starting point for most domain data. More rounds = slower but often more accurate.</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title">What happens next</div>
+    <div style="font-size:0.84rem;color:var(--ink2);line-height:2">
+      1. Your questions are wrapped in a simple prompt template<br/>
+      2. The model learns from 80% of your data<br/>
+      3. Loss is measured live on 10% validation data<br/>
+      4. The final 10% is held out for automatic accuracy testing<br/>
+      5. You get a side-by-side chat: base model vs. your fine-tuned model
+    </div>
+  </div>
+
+  <button class="btn btn-primary btn-full" onclick="startTraining()">
+    🚀 Start training
+  </button>
+  `;
+}
+
+// ── Panel 4: Training ─────────────────────────────────────
+function renderTraining() {
+  const pct = S.metrics.length ? (S.metrics[S.metrics.length-1].pct || 0) : 0;
+  const last = S.metrics[S.metrics.length-1] || {};
+  const eta = last.eta_seconds != null ? fmtTime(last.eta_seconds) : '—';
+  const loss = last.loss != null ? last.loss.toFixed(4) : '—';
+  const vram = last.gpu_used_gb != null ? last.gpu_used_gb.toFixed(1) : '—';
+  const total = last.gpu_total_gb != null ? last.gpu_total_gb.toFixed(1) : '?';
+
+  return `
+  <div class="panel-title">Training in progress</div>
+  <p class="panel-sub">Sit back — your model is learning. You can watch every step below.</p>
+
+  <div class="progress-wrap">
+    <div class="progress-fill" id="prog-fill" style="width:${pct}%"></div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-box">
+      <div class="m-val" id="m-loss">${loss}</div>
+      <div class="m-lbl">Training loss</div>
+    </div>
+    <div class="metric-box">
+      <div class="m-val" id="m-eta">${eta}</div>
+      <div class="m-lbl">Time remaining</div>
+    </div>
+    <div class="metric-box">
+      <div class="m-val" id="m-vram">${vram} <span style="font-size:0.9rem">GB</span></div>
+      <div class="m-lbl">GPU memory used</div>
+    </div>
+    <div class="metric-box">
+      <div class="m-val" id="m-step">${last.step || 0}</div>
+      <div class="m-lbl">Steps done</div>
+    </div>
+  </div>
+
+  <div class="loss-chart-wrap">
+    <canvas id="loss-chart"></canvas>
+  </div>
+
+  ${S.evalResult ? `
+  <div class="eval-card">
+    <div class="eval-big">${S.evalResult.accuracy}%</div>
+    <div class="eval-msg">${esc(S.evalResult.msg)}</div>
+  </div>
+  <button class="btn btn-primary btn-full" onclick="advance()">Chat with your model →</button>
+  ` : ''}
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">Training log</div>
+    <div class="log-console" id="log-console">
+      ${S.logs.map(renderLogLine).join('\n')}
+    </div>
+  </div>
+  `;
+}
+
+function renderLogLine(ev) {
+  const ts = new Date(ev.ts * 1000).toLocaleTimeString();
+  if (ev.type === 'error') return `<div class="log-err"><span class="log-ts">${ts}</span>ERROR: ${esc(ev.data.msg)}</div>`;
+  if (ev.type === 'metrics') return `<div class="log-metric"><span class="log-ts">${ts}</span>step ${ev.data.step} · loss ${ev.data.loss ?? '—'} · val_loss ${ev.data.val_loss ?? '—'}</div>`;
+  return `<div><span class="log-ts">${ts}</span>${esc(ev.data.msg || JSON.stringify(ev.data))}</div>`;
+}
+
+// ── Panel 5: Chat ─────────────────────────────────────────
+function renderChat() {
+  function renderMsgs(msgs) {
+    if (!msgs.length) return '<div class="chat-msg bot">Ask me anything from your domain!</div>';
+    return msgs.map(m => `<div class="chat-msg ${m.role}">${esc(m.text)}</div>`).join('');
+  }
+  return `
+  <div class="panel-title">Test your model</div>
+  <p class="panel-sub">Ask the same question to both models and see the difference Priya's data makes.</p>
+
+  ${S.evalResult ? `
+  <div class="eval-card" style="margin-bottom:20px">
+    <div class="eval-big">${S.evalResult.accuracy}%</div>
+    <div class="eval-msg">${esc(S.evalResult.msg)}</div>
+  </div>
+  ` : ''}
+
+  <div class="chat-split">
+    <!-- Base model -->
+    <div class="chat-pane">
+      <div class="chat-pane-header">
+        <div class="dot dot-gray"></div>
+        Base model
+        <span style="color:var(--ink3);margin-left:auto">${esc(S.models[S.selectedModel]?.label?.split('(')[0]?.trim() || '')}</span>
+      </div>
+      <div class="chat-messages" id="msgs-base">${renderMsgs(S.chatHistory.base)}</div>
+      <div class="chat-input-row">
+        <input id="q-base" placeholder="Ask a question…" onkeydown="if(event.key==='Enter')sendChat('base')"/>
+        <button onclick="sendChat('base')" id="btn-base">Ask</button>
+      </div>
+    </div>
+
+    <!-- Fine-tuned model -->
+    <div class="chat-pane">
+      <div class="chat-pane-header">
+        <div class="dot dot-green"></div>
+        Your fine-tuned model
+        <span style="color:var(--green);margin-left:auto;font-weight:500">✦ trained</span>
+      </div>
+      <div class="chat-messages" id="msgs-ft">${renderMsgs(S.chatHistory.ft)}</div>
+      <div class="chat-input-row">
+        <input id="q-ft" placeholder="Ask a question…" onkeydown="if(event.key==='Enter')sendChat('ft')"/>
+        <button onclick="sendChat('ft')" id="btn-ft">Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex-row" style="margin-top:16px">
+    <button class="btn btn-ghost" onclick="syncChat()">↕ Ask both the same question</button>
+    <input id="q-sync" placeholder="Type a question…" style="flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:7px;font-family:var(--sans);font-size:0.85rem;background:var(--paper)" onkeydown="if(event.key==='Enter')syncChat()"/>
+  </div>
+  `;
+}
+
+// ── After-render hooks ────────────────────────────────────
+function afterRender(step) {
+  if (step === 1) {
+    const zone = document.getElementById('upload-zone');
+    if (zone) {
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); handleFile(e.dataTransfer.files[0]); });
+    }
+  }
+  if (step === 4) {
+    initChart();
+    scrollLog();
+    if (S.jobId && S.jobStatus !== 'done' && S.jobStatus !== 'error') {
+      listenSSE();
+    }
+  }
+}
+
+// ── File handling ─────────────────────────────────────────
+async function handleFile(file) {
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch(API + '/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || 'Upload failed', 'error'); return; }
+    S.rows = data.raw;
+    S.splitInfo = data.split;
+    S.preview = data.preview;
+    S.maxStep = Math.max(S.maxStep, 2);
+    updateSessionInfo();
+    renderPanel();
+    toast(`${data.rows} Q&A pairs loaded`, 'success');
+  } catch (e) {
+    toast('Could not reach backend', 'error');
+  }
+}
+
+// ── Model selection ───────────────────────────────────────
+async function loadModels() {
+  try {
+    const res = await fetch(API + '/models');
+    S.models = await res.json();
+  } catch { }
+}
+
+function selectModel(key) {
+  S.selectedModel = key;
+  renderPanel();
+}
+
+// ── Training ──────────────────────────────────────────────
+async function startTraining() {
+  const fd = new FormData();
+  fd.append('model_key', S.selectedModel);
+  fd.append('epochs', S.epochs);
+  fd.append('rows_json', JSON.stringify(S.rows));
+  try {
+    const res = await fetch(API + '/train', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || 'Failed to start', 'error'); return; }
+    S.jobId = data.job_id;
+    S.jobStatus = 'running';
+    S.logs = [];
+    S.metrics = [];
+    S.evalResult = null;
+    S.maxStep = Math.max(S.maxStep, 4);
+    advance();
+    listenSSE();
+  } catch (e) {
+    toast('Could not reach backend', 'error');
+  }
+}
+
+// ── SSE stream ────────────────────────────────────────────
+let sseSource = null;
+function listenSSE() {
+  if (sseSource) sseSource.close();
+  sseSource = new EventSource(API + '/stream/' + S.jobId);
+  sseSource.onmessage = e => {
+    const ev = JSON.parse(e.data);
+    S.logs.push(ev);
+
+    if (ev.type === 'metrics') {
+      S.metrics.push(ev.data);
+      updateDashboard(ev.data);
+    }
+    if (ev.type === 'eval_result') {
+      S.evalResult = ev.data;
+      S.accuracy = ev.data.accuracy;
+      S.maxStep = 5;
+      renderPanel();
+    }
+    if (ev.type === 'done') {
+      S.jobStatus = 'done';
+      sseSource.close();
+      toast('Training complete! 🎉', 'success');
+      updateStatusTag('Model ready');
+    }
+    if (ev.type === 'error') {
+      S.jobStatus = 'error';
+      sseSource.close();
+      toast('Training error — check log', 'error');
+    }
+    if (ev.type === 'log' || ev.type === 'progress') {
+      appendLog(ev);
+    }
+  };
+}
+
+function updateDashboard(d) {
+  const q = id => document.getElementById(id);
+  if (q('m-loss')) q('m-loss').textContent = d.loss != null ? d.loss.toFixed(4) : '—';
+  if (q('m-eta'))  q('m-eta').textContent  = d.eta_seconds != null ? fmtTime(d.eta_seconds) : '—';
+  if (q('m-vram')) q('m-vram').innerHTML   = d.gpu_used_gb != null ? `${d.gpu_used_gb.toFixed(1)} <span style="font-size:0.9rem">GB</span>` : '—';
+  if (q('m-step')) q('m-step').textContent = d.step || 0;
+  if (q('prog-fill')) q('prog-fill').style.width = (d.pct || 0) + '%';
+  updateChart(d);
+  scrollLog();
+}
+
+function appendLog(ev) {
+  const console = document.getElementById('log-console');
+  if (!console) return;
+  const div = document.createElement('div');
+  div.innerHTML = renderLogLine(ev);
+  console.appendChild(div.firstChild);
+  scrollLog();
+}
+
+function scrollLog() {
+  const c = document.getElementById('log-console');
+  if (c) c.scrollTop = c.scrollHeight;
+}
+
+// ── Chart ─────────────────────────────────────────────────
+function initChart() {
+  const canvas = document.getElementById('loss-chart');
+  if (!canvas || !window.Chart) return;
+  if (S.chart) S.chart.destroy();
+  S.chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: S.metrics.map(m => m.step),
+      datasets: [
+        {
+          label: 'Training loss',
+          data: S.metrics.map(m => m.loss),
+          borderColor: '#d4501a',
+          backgroundColor: 'rgba(212,80,26,0.07)',
+          tension: 0.4, pointRadius: 2, borderWidth: 2,
+        },
+        {
+          label: 'Validation loss',
+          data: S.metrics.map(m => m.val_loss),
+          borderColor: '#1a6645',
+          backgroundColor: 'rgba(26,102,69,0.07)',
+          tension: 0.4, pointRadius: 2, borderWidth: 2,
+        }
+      ]
+    },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { family: "'DM Mono'", size: 11 }, boxWidth: 12 } } },
+      scales: {
+        x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { family: "'DM Mono'", size: 10 } } },
+        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { family: "'DM Mono'", size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateChart(d) {
+  if (!S.chart) return;
+  S.chart.data.labels.push(d.step);
+  S.chart.data.datasets[0].data.push(d.loss);
+  S.chart.data.datasets[1].data.push(d.val_loss);
+  S.chart.update('none');
+}
+
+// ── Chat ──────────────────────────────────────────────────
+async function sendChat(side) {
+  const inputId = side === 'base' ? 'q-base' : 'q-ft';
+  const input = document.getElementById(inputId);
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+
+  const history = S.chatHistory[side === 'base' ? 'base' : 'ft'];
+  history.push({ role: 'user', text: q });
+  refreshMessages(side);
+
+  history.push({ role: 'bot typing', text: '…' });
+  refreshMessages(side);
+
+  try {
+    const res = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        job_id: S.jobId,
+        question: q,
+        use_finetuned: side !== 'base',
+      })
+    });
+    const data = await res.json();
+    history.pop(); // remove typing
+    history.push({ role: 'bot', text: data.answer || data.detail || 'No response' });
+  } catch {
+    history.pop();
+    history.push({ role: 'bot', text: 'Error contacting model.' });
+  }
+  refreshMessages(side);
+}
+
+async function syncChat() {
+  const q = document.getElementById('q-sync')?.value.trim();
+  if (!q) return;
+  document.getElementById('q-base').value = q;
+  document.getElementById('q-ft').value = q;
+  document.getElementById('q-sync').value = '';
+  await Promise.all([sendChat('base'), sendChat('ft')]);
+}
+
+function refreshMessages(side) {
+  const key = side === 'base' ? 'base' : 'ft';
+  const el = document.getElementById('msgs-' + (side === 'base' ? 'base' : 'ft'));
+  if (!el) return;
+  el.innerHTML = S.chatHistory[key].map(m => `<div class="chat-msg ${m.role}">${esc(m.text)}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Toasts ────────────────────────────────────────────────
+function toast(msg, type = '') {
+  const tray = document.getElementById('toast-tray');
+  const div = document.createElement('div');
+  div.className = 'toast ' + type;
+  div.textContent = msg;
+  tray.appendChild(div);
+  setTimeout(() => div.remove(), 3500);
+}
+
+// ── Helpers ───────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function id(x) { return document.getElementById(x); }
+function fmtTime(sec) {
+  if (sec < 60) return sec + 's';
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}m ${s}s`;
+}
+function updateStatusTag(msg) {
+  document.getElementById('status-tag').textContent = msg;
+}
+function updateSessionInfo() {
+  document.getElementById('session-info').innerHTML =
+    `${S.rows.length} Q&amp;A pairs loaded<br/>
+     Train: ${S.splitInfo.train} · Val: ${S.splitInfo.val} · Test: ${S.splitInfo.test}`;
+}
+
+// ── Init ──────────────────────────────────────────────────
+(async () => {
+  await loadModels();
+  renderPanel();
+})();
+</script>
+</body>
+</html>
