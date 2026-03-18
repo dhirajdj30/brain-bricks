@@ -1,34 +1,21 @@
-# BrainBack Model Studio
+# BrainBrick Model Studio
 
 > Fine-tune an open-source LLM on your domain Q&A data — no ML knowledge required.
 
 ## Files
 
 ```
-brainback/
+brain-bricks/
 ├── backend/
 │   ├── main.py           ← FastAPI server (training, eval, inference)
 │   └── requirements.txt  ← Python dependencies
-├── frontend/
-│   └── index.html        ← Complete single-file React UI
-└── BrainBack_Colab.ipynb ← Google Colab notebook (recommended)
+└──  frontend/
+    └── index.html        ← Complete single-file React UI
 ```
 
 ---
 
-## Option A: Google Colab (recommended — free GPU)
-
-1. Open `BrainBack_Colab.ipynb` in Google Colab
-2. Set runtime to **T4 GPU** (Runtime → Change runtime type)
-3. Upload `backend/main.py` to the Colab session
-4. Run all cells — you'll get a public ngrok URL
-5. Open `frontend/index.html` locally in your browser
-6. Change `const API = 'http://localhost:8000'` to the ngrok URL
-7. Done — upload your CSV and start training
-
----
-
-## Option B: Local GPU machine
+## Local GPU machine
 
 ### Requirements
 - Python 3.10+
@@ -39,7 +26,7 @@ brainback/
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+LOG_LEVEL=DEBUG uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 ### Frontend
@@ -91,4 +78,4 @@ CSV upload → FastAPI → QLoRA fine-tune (HuggingFace PEFT)
 ```
 
 Training uses **QLoRA** (4-bit quantization + LoRA adapters) so the entire
-fine-tuning run fits on a single consumer GPU or free Colab T4.
+fine-tuning run fits on a single consumer GPU.
