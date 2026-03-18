@@ -8,6 +8,7 @@ import asyncio
 import csv
 import io
 import json
+import logging
 import os
 import random
 import time
@@ -26,6 +27,13 @@ from pydantic import BaseModel
 # These are imported inside functions to avoid crashing if GPU isn't present
 
 app = FastAPI(title="BrainBack Model Studio")
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s - %(message)s",
+)
+logger = logging.getLogger("brainback")
 
 app.add_middleware(
     CORSMiddleware,
@@ -79,6 +87,7 @@ OUTPUTS_DIR.mkdir(exist_ok=True)
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def parse_csv(content: bytes) -> list[dict]:
+    logger.debug("Parsing CSV upload (%d bytes)", len(content))
     text = content.decode("utf-8", errors="replace")
     reader = csv.DictReader(io.StringIO(text))
     rows = list(reader)
@@ -97,6 +106,7 @@ def parse_csv(content: bytes) -> list[dict]:
 
 
 def split_data(rows: list[dict]):
+    logger.debug("Splitting %d rows into train/val/test", len(rows))
     random.shuffle(rows)
     n = len(rows)
     train_end = int(n * 0.8)
@@ -117,6 +127,7 @@ def push_event(job_id: str, event_type: str, data: dict):
     job_logs[job_id].append({"type": event_type, "data": data, "ts": time.time()})
     if job_id in job_events:
         job_events[job_id].set()
+    logger.debug("job=%s event=%s data_keys=%s", job_id, event_type, list(data.keys()))
 
 
 def gpu_memory_gb() -> float:
@@ -145,6 +156,7 @@ def run_training(job_id: str):
     output_dir = OUTPUTS_DIR / job_id
 
     try:
+        logger.info("job=%s training start model=%s hf_id=%s epochs=%s", job_id, model_key, hf_id, epochs)
         push_event(job_id, "log", {"msg": "Loading tokenizer…"})
 
         from transformers import (
@@ -236,6 +248,21 @@ def run_training(job_id: str):
                     "pct": pct,
                 })
 
+            def on_step_end(self, args, state, control, **kwargs):
+                # Emit a lightweight per-step log so the UI can show "each step" progress,
+                # even if HF doesn't emit a full log payload on that step.
+                if self.total_steps is None:
+                    return
+                step = state.global_step
+                pct = 15 + int((step / max(self.total_steps, 1)) * 75)
+                push_event(job_id, "step", {
+                    "step": step,
+                    "total_steps": self.total_steps,
+                    "gpu_used_gb": gpu_memory_gb(),
+                    "gpu_total_gb": total_gpu_gb(),
+                    "pct": pct,
+                })
+
         training_args = TrainingArguments(
             output_dir=str(output_dir),
             num_train_epochs=epochs,
@@ -244,8 +271,8 @@ def run_training(job_id: str):
             warmup_steps=10,
             learning_rate=2e-4,
             fp16=torch.cuda.is_available(),
-            logging_steps=5,
-            evaluation_strategy="epoch",
+            logging_steps=1,
+            eval_strategy="epoch",
             save_strategy="epoch",
             load_best_model_at_end=True,
             report_to="none",
@@ -256,7 +283,8 @@ def run_training(job_id: str):
             args=training_args,
             train_dataset=train_ds,
             eval_dataset=val_ds,
-            tokenizer=tokenizer,
+            #tokenizer=tokenizer,
+            processing_class=tokenizer,
             data_collator=DataCollatorForLanguageModeling(tokenizer, mlm=False),
             callbacks=[LiveCallback()],
         )
@@ -304,6 +332,7 @@ def run_training(job_id: str):
 
     except Exception as exc:
         import traceback
+        logger.exception("job=%s training failed", job_id)
         push_event(job_id, "error", {"msg": str(exc), "trace": traceback.format_exc()})
         job["status"] = "error"
 
@@ -317,6 +346,7 @@ def list_models():
 
 @app.post("/upload")
 async def upload(file: UploadFile = File(...)):
+    logger.info("Upload received filename=%s content_type=%s", file.filename, file.content_type)
     content = await file.read()
     try:
         rows = parse_csv(content)
@@ -348,6 +378,16 @@ async def train(
 
     train_rows, val_rows, test_rows = split_data(rows)
     job_id = str(uuid.uuid4())[:8]
+    logger.info(
+        "Train requested job=%s model=%s epochs=%s rows=%d (train=%d val=%d test=%d)",
+        job_id,
+        model_key,
+        epochs,
+        len(rows),
+        len(train_rows),
+        len(val_rows),
+        len(test_rows),
+    )
 
     jobs[job_id] = {
         "status": "running",
@@ -371,6 +411,7 @@ async def train(
 async def stream(job_id: str):
     if job_id not in jobs:
         raise HTTPException(404, "Job not found")
+    logger.debug("SSE stream connected job=%s", job_id)
 
     async def event_generator():
         sent = 0
@@ -411,12 +452,22 @@ async def chat(req: ChatRequest):
     model = job["model_obj"]
     tokenizer = job["base_tokenizer"]
     prompt = format_prompt(req.question)
+    logger.info("Chat request job=%s use_finetuned=%s q_len=%d", req.job_id, req.use_finetuned, len(req.question))
 
+    adapter_ctx = None
     if not req.use_finetuned:
-        # Disable LoRA for base model response
-        from peft import disable_adapter_layers, enable_adapter_layers
-        disable_adapter_layers(model)
-    
+        # Disable LoRA for base model response (PEFT API differs by version)
+        if hasattr(model, "disable_adapter"):
+            adapter_ctx = model.disable_adapter()
+            adapter_ctx.__enter__()
+        elif hasattr(model, "set_adapter"):
+            # Best-effort fallback: some models support switching adapters by name.
+            # If we can't, we'll just run with the current adapter.
+            try:
+                model.set_adapter(None)
+            except Exception:
+                adapter_ctx = None
+
     try:
         inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
         with torch.no_grad():
@@ -429,8 +480,7 @@ async def chat(req: ChatRequest):
             )
         answer = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
     finally:
-        if not req.use_finetuned:
-            from peft import enable_adapter_layers
-            enable_adapter_layers(model)
+        if adapter_ctx is not None:
+            adapter_ctx.__exit__(None, None, None)
 
     return {"answer": answer, "model": "base" if not req.use_finetuned else "finetuned"}
